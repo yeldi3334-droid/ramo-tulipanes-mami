@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ramo de Tulipanes - Feliz Cumpleaños Mami</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: radial-gradient(circle at 50% 34%, #3d2123 0%, #1a0d10 55%, #060405 100%);
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Georgia', 'Times New Roman', serif;
+            user-select: none;
+            cursor: pointer;
+        }
+
+        canvas {
+            display: block;
+            max-width: 100%;
+            max-height: 100%;
+        }
+
+        /* Listón elegante inferior */
+        .ribbon-container {
+            position: absolute;
+            bottom: 6%;
+            left: 50%;
+            transform: translateX(-50%) translateY(25px) scale(0.92);
+            opacity: 0;
+            transition: opacity 2.2s ease, transform 2.2s cubic-bezier(0.22, 1, 0.36, 1);
+            pointer-events: none;
+            z-index: 10;
+            width: 92%;
+            max-width: 600px;
+        }
+
+        .ribbon-container.visible {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0) scale(1);
+        }
+
+        .ribbon {
+            position: relative;
+            overflow: hidden;
+            background: linear-gradient(180deg, #24191e 0%, #0f0b0d 50%, #1d1418 100%);
+            color: #f7dba7;
+            text-align: center;
+            padding: 16px 24px;
+            font-size: clamp(0.95rem, 3vw, 1.35rem);
+            letter-spacing: 2.5px;
+            text-transform: uppercase;
+            border-top: 1px solid rgba(247, 219, 167, 0.55);
+            border-bottom: 1px solid rgba(247, 219, 167, 0.55);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.9), 0 0 32px rgba(235, 85, 115, 0.28), inset 0 0 18px rgba(0, 0, 0, 0.92);
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95), 0 0 16px rgba(247, 219, 167, 0.55);
+        }
+
+        /* Destello dorado que recorre el listón */
+        .ribbon::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 60%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 235, 190, 0.25), transparent);
+            transform: skewX(-25deg);
+            animation: shine 4.5s infinite ease-in-out;
+        }
+
+        @keyframes shine {
+            0%, 40% { left: -100%; }
+            100% { left: 160%; }
+        }
+
+        .ribbon-tail-left,
+        .ribbon-tail-right {
+            position: absolute;
+            bottom: -10px;
+            width: 28px;
+            height: 100%;
+            z-index: -1;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.85);
+        }
+
+        .ribbon-tail-left {
+            left: -18px;
+            background: linear-gradient(90deg, #070708, #24191e);
+            clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 25% 50%);
+        }
+
+        .ribbon-tail-right {
+            right: -18px;
+            background: linear-gradient(270deg, #070708, #24191e);
+            clip-path: polygon(0 0, 100% 0, 75% 50%, 100% 100%, 0 100%);
+        }
+
+        .hint {
+            position: absolute;
+            bottom: 1.8%;
+            color: rgba(247, 219, 167, 0.45);
+            font-size: 0.78rem;
+            letter-spacing: 1.5px;
+            opacity: 0;
+            transition: opacity 2s ease 1.5s;
+            pointer-events: none;
+        }
+
+        .hint.visible {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="canvas"></canvas>
+
+    <div class="ribbon-container" id="ribbon">
+        <div class="ribbon-tail-left"></div>
+        <div class="ribbon">♥ FELIZ CUMPLEAÑOS MAMI, TE AMO ♥</div>
+        <div class="ribbon-tail-right"></div>
+    </div>
+
+    <div class="hint" id="hint">Toca la pantalla para enviarle más amor ✨</div>
+
+<script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const ribbon = document.getElementById('ribbon');
+        const hint = document.getElementById('hint');
+
+        let width, height, scale;
+        let progress = 0;
+        let finished = false;
+        let tulips = [];
+        let leaves = [];
+        let stems = [];
+        let sparkles = [];
+        let fallingPetals = [];
+        let fireflies = [];
+        let clickHearts = [];
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            scale = Math.min(width / 520, height / 880);
+            initBouquet();
+        }
+
+        window.addEventListener('resize', resize);
+
+        function easeOutCubic(t) {
+            return 1 - Math.pow(1 - t, 3);
+        }
+
+        function easeOutQuint(t) {
+            return 1 - Math.pow(1 - t, 5);
+        }
+
+        function initBouquet() {
+            progress = 0;
+            finished = false;
+            ribbon.classList.remove('visible');
+            hint.classList.remove('visible');
+
+            const cx = width / 2;
+            const vaseTopY = height * 0.55;
+            const vaseBottomY = vaseTopY + 180 * scale;
+
+            // Ramo abundante de tulipanes realistas
+            tulips = [
+                // Fila trasera superior
+                { x: cx - 95 * scale,  y: vaseTopY - 268 * scale, w: 54 * scale, h: 78 * scale, tilt: -0.24, delay: 0.24, palette: 'wine',   depth: 0.75 },
+                { x: cx + 95 * scale,  y: vaseTopY - 262 * scale, w: 54 * scale, h: 78 * scale, tilt: 0.25,  delay: 0.27, palette: 'blush',  depth: 0.75 },
+                { x: cx - 18 * scale,  y: vaseTopY - 295 * scale, w: 58 * scale, h: 84 * scale, tilt: -0.05, delay: 0.20, palette: 'crimson',depth: 0.80 },
+                { x: cx + 48 * scale,  y: vaseTopY - 285 * scale, w: 52 * scale, h: 76 * scale, tilt: 0.14,  delay: 0.29, palette: 'coral',  depth: 0.78 },
+
+                // Fila media lateral
+                { x: cx - 165 * scale, y: vaseTopY - 175 * scale, w: 56 * scale, h: 80 * scale, tilt: -0.52, delay: 0.33, palette: 'coral',  depth: 0.88 },
+                { x: cx + 165 * scale, y: vaseTopY - 170 * scale, w: 56 * scale, h: 80 * scale, tilt: 0.50,  delay: 0.35, palette: 'crimson',depth: 0.88 },
+                { x: cx - 88 * scale,  y: vaseTopY - 195 * scale, w: 60 * scale, h: 86 * scale, tilt: -0.22, delay: 0.31, palette: 'blush',  depth: 0.92 },
+                { x: cx + 92 * scale,  y: vaseTopY - 185 * scale, w: 60 * scale, h: 86 * scale, tilt: 0.24,  delay: 0.34, palette: 'wine',   depth: 0.92 },
+
+                // Tulipanes delanteros y centrales protagonistas
+                { x: cx - 155 * scale, y: vaseTopY - 58 * scale,  w: 58 * scale, h: 82 * scale, tilt: -0.64, delay: 0.40, palette: 'blush',  depth: 0.96 },
+                { x: cx + 155 * scale, y: vaseTopY - 52 * scale,  w: 60 * scale, h: 84 * scale, tilt: 0.62,  delay: 0.42, palette: 'coral',  depth: 0.96 },
+                { x: cx - 65 * scale,  y: vaseTopY - 88 * scale,  w: 66 * scale, h: 94 * scale, tilt: -0.18, delay: 0.37, palette: 'crimson',depth: 1.00 },
+                { x: cx + 68 * scale,  y: vaseTopY - 82 * scale,  w: 66 * scale, h: 94 * scale, tilt: 0.20,  delay: 0.39, palette: 'blush',  depth: 1.00 },
+                { x: cx,               y: vaseTopY - 138 * scale, w: 76 * scale, h: 108 * scale,tilt: 0.02,  delay: 0.16, palette: 'crimson',depth: 1.05 }
+            ];
+
+            stems = tulips.map(t => ({
+                startX: cx + (t.x - cx) * 0.22,
+                startY: vaseBottomY - 18 * scale,
+                cpX: cx + (t.x - cx) * 0.46,
+                cpY: vaseTopY - 25 * scale,
+                endX: t.x,
+                endY: t.y + t.h * 0.36,
+                delay: t.delay * 0.45
+            }));
+
+            // Hojas alargadas y arqueadas
+            leaves = [
+                { x: cx - 55 * scale, y: vaseTopY - 8 * scale,  angle: -2.35, len: 105 * scale, w: 26 * scale, delay: 0.16 },
+                { x: cx - 80 * scale, y: vaseTopY + 15 * scale, angle: -2.75, len: 118 * scale, w: 28 * scale, delay: 0.20 },
+                { x: cx - 25 * scale, y: vaseTopY - 18 * scale, angle: -1.85, len: 92 * scale,  w: 24 * scale, delay: 0.18 },
+                { x: cx + 55 * scale, y: vaseTopY - 8 * scale,  angle: -0.78, len: 105 * scale, w: 26 * scale, delay: 0.17 },
+                { x: cx + 82 * scale, y: vaseTopY + 18 * scale, angle: -0.35, len: 118 * scale, w: 28 * scale, delay: 0.22 },
+                { x: cx + 102 * scale,y: vaseTopY + 46 * scale, angle: 0.08,  len: 102 * scale, w: 25 * scale, delay: 0.26 },
+                { x: cx - 115 * scale,y: vaseTopY - 95 * scale, angle: -2.15, len: 88 * scale,  w: 22 * scale, delay: 0.28 },
+                { x: cx + 112 * scale,y: vaseTopY - 90 * scale, angle: -0.98, len: 88 * scale,  w: 22 * scale, delay: 0.30 }
+            ];
+
+            // Destellos ascendentes
+            sparkles = Array.from({ length: 65 }, () => ({
+                x: cx + (Math.random() - 0.5) * 460 * scale,
+                y: height * 0.38 + (Math.random() - 0.5) * 480 * scale,
+                r: (Math.random() * 2.4 + 0.8) * scale,
+                phase: Math.random() * Math.PI * 2,
+                speedY: (Math.random() * 0.32 + 0.10) * scale,
+                driftX: (Math.random() - 0.5) * 0.45 * scale
+            }));
+
+            // Pétalos suaves cayendo
+            fallingPetals = Array.from({ length: 18 }, () => ({
+                x: Math.random() * width,
+                y: Math.random() * -height,
+                size: (Math.random() * 6 + 5) * scale,
+                speedY: (Math.random() * 0.65 + 0.35) * scale,
+                swayAmp: (Math.random() * 1.2 + 0.5) * scale,
+                phase: Math.random() * Math.PI * 2,
+                rot: Math.random() * Math.PI * 2,
+                rotSpeed: (Math.random() - 0.5) * 0.025,
+                color: ['#d62b4d', '#eb678e', '#f05d51', '#ff9ebb'][Math.floor(Math.random() * 4)]
+            }));
+
+            // Luciérnagas doradas mágicas alrededor del ramo
+            fireflies = Array.from({ length: 16 }, () => ({
+                angle: Math.random() * Math.PI * 2,
+                radiusX: (Math.random() * 180 + 70) * scale,
+                radiusY: (Math.random() * 140 + 60) * scale,
+                speed: (Math.random() * 0.008 + 0.003) * (Math.random() < 0.5 ? 1 : -1),
+                yOffset: (Math.random() - 0.5) * 200 * scale,
+                phase: Math.random() * Math.PI * 2,
+                r: (Math.random() * 2.2 + 1.4) * scale
+            }));
+        }
+
+        function spawnClickBurst(x, y) {
+            for (let i = 0; i < 14; i++) {
+                const angle = (Math.PI * 2 * i) / 14 + (Math.random() - 0.5) * 0.3;
+                const speed = (Math.random() * 2.4 + 1.2) * scale;
+                clickHearts.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - 0.8 * scale,
+                    size: (Math.random() * 7 + 6) * scale,
+                    alpha: 1,
+                    isHeart: i % 2 === 0,
+                    color: i % 2 === 0 ? '#ff6b95' : '#ffe29a'
+                });
+            }
+        }
+
+        function drawMiniHeart(x, y, size, color, alpha) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.globalAlpha = alpha;
+            ctx.fillStyle = color;
+            ctx.shadowColor = color;
+            ctx.shadowBlur = 8 * scale;
+            ctx.beginPath();
+            ctx.moveTo(0, size * 0.3);
+            ctx.bezierCurveTo(-size * 0.5, -size * 0.3, -size, size * 0.1, 0, size);
+            ctx.bezierCurveTo(size, size * 0.1, size * 0.5, -size * 0.3, 0, size * 0.3);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawClickEffects() {
+            for (let i = clickHearts.length - 1; i >= 0; i--) {
+                const p = clickHearts[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.02 * scale;
+                p.alpha -= 0.016;
+
+                if (p.alpha <= 0) {
+                    clickHearts.splice(i, 1);
+                    continue;
+                }
+
+                if (p.isHeart) {
+                    drawMiniHeart(p.x, p.y, p.size, p.color, p.alpha);
+                } else {
+                    ctx.save();
+                    ctx.globalAlpha = p.alpha;
+                    ctx.fillStyle = p.color;
+                    ctx.shadowColor = p.color;
+                    ctx.shadowBlur = 10 * scale;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size * 0.35, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+        }
+
+        function drawBackdrop(time) {
+            const cx = width / 2;
+            const tableY = height * 0.68;
+
+            const pulse = 1 + Math.sin(time * 1.35) * 0.05;
+            const bgGlow = ctx.createRadialGradient(cx, height * 0.35, 12, cx, height * 0.37, 380 * scale * pulse);
+            bgGlow.addColorStop(0, 'rgba(175, 85, 85, 0.44)');
+            bgGlow.addColorStop(0.55, 'rgba(72, 30, 34, 0.22)');
+            bgGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = bgGlow;
+            ctx.fillRect(0, 0, width, height);
+
+            const clothGrad = ctx.createLinearGradient(0, tableY, 0, height);
+            clothGrad.addColorStop(0, '#0b0c0e');
+            clothGrad.addColorStop(0.38, '#16181c');
+            clothGrad.addColorStop(1, '#050506');
+            ctx.fillStyle = clothGrad;
+            ctx.fillRect(0, tableY, width, height - tableY);
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.032)';
+            ctx.lineWidth = 20 * scale;
+            for (let i = -3; i <= 3; i++) {
+                ctx.beginPath();
+                ctx.moveTo(cx + i * 70 * scale, tableY);
+                ctx.quadraticCurveTo(cx + i * 112 * scale, tableY + 85 * scale, cx + i * 145 * scale, height);
+                ctx.stroke();
+            }
+        }
+
+        function drawStems(globalP) {
+            stems.forEach(s => {
+                let p = Math.max(0, Math.min(1, (globalP - s.delay) / 0.35));
+                p = easeOutCubic(p);
+                if (p <= 0) return;
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(s.startX, s.startY);
+                const curEndX = s.startX + (s.endX - s.startX) * p;
+                const curEndY = s.startY + (s.endY - s.startY) * p;
+                const curCpX = s.startX + (s.cpX - s.startX) * p;
+                const curCpY = s.startY + (s.cpY - s.startY) * p;
+                ctx.quadraticCurveTo(curCpX, curCpY, curEndX, curEndY);
+
+                const grad = ctx.createLinearGradient(s.startX, s.startY, curEndX, curEndY);
+                grad.addColorStop(0, '#172e14');
+                grad.addColorStop(0.55, '#2e5725');
+                grad.addColorStop(1, '#487a36');
+
+                ctx.strokeStyle = grad;
+                ctx.lineWidth = 5.2 * scale;
+                ctx.lineCap = 'round';
+                ctx.stroke();
+
+                ctx.strokeStyle = 'rgba(170, 215, 135, 0.22)';
+                ctx.lineWidth = 1.4 * scale;
+                ctx.stroke();
+                ctx.restore();
+            });
+        }
+
+        function drawLeaf(leaf, globalP) {
+            let p = Math.max(0, Math.min(1, (globalP - leaf.delay) / 0.35));
+            p = easeOutCubic(p);
+            if (p <= 0.01) return;
+
+            ctx.save();
+            ctx.translate(leaf.x, leaf.y);
+            ctx.rotate(leaf.angle);
+            ctx.scale(p, p);
+
+            const len = leaf.len;
+            const w = leaf.w;
+
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.bezierCurveTo(len * 0.35, -w * 1.15, len * 0.82, -w * 0.72, len, -w * 0.12);
+            ctx.bezierCurveTo(len * 0.78, w * 0.55, len * 0.32, w * 0.85, 0, 0);
+
+            const grad = ctx.createLinearGradient(0, -w, len, w);
+            grad.addColorStop(0, '#162b13');
+            grad.addColorStop(0.45, '#2d5924');
+            grad.addColorStop(0.78, '#467a36');
+            grad.addColorStop(1, '#1d3b18');
+
+            ctx.fillStyle = grad;
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+            ctx.shadowBlur = 9 * scale;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            ctx.strokeStyle = 'rgba(165, 210, 130, 0.28)';
+            ctx.lineWidth = 1.1 * scale;
+            [-0.45, 0, 0.45].forEach(offset => {
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.quadraticCurveTo(len * 0.5, w * offset, len * 0.92, w * offset * 0.25);
+                ctx.stroke();
+            });
+
+            drawDewDrop(len * 0.42, -w * 0.25, 2.5 * scale);
+            drawDewDrop(len * 0.68, w * 0.12, 1.9 * scale);
+
+            ctx.restore();
+        }
+
+        function drawDewDrop(x, y, r) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(x, y + r * 0.28, r, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+            ctx.fill();
+
+            const dropGrad = ctx.createRadialGradient(x - r * 0.32, y - r * 0.32, r * 0.1, x, y, r);
+            dropGrad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+            dropGrad.addColorStop(0.42, 'rgba(255, 255, 255, 0.28)');
+            dropGrad.addColorStop(0.85, 'rgba(20, 20, 20, 0.32)');
+            dropGrad.addColorStop(1, 'rgba(255, 255, 255, 0.72)');
+
+            ctx.beginPath();
+            ctx.arc(x, y, r, 0, Math.PI * 2);
+            ctx.fillStyle = dropGrad;
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawTulipPetal(px, py, pw, ph, angle, pal, veinAlpha = 0.22) {
+            ctx.save();
+            ctx.translate(px, py);
+            ctx.rotate(angle);
+
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.bezierCurveTo(
+                -pw * 0.92, -ph * 0.25,
+                -pw * 0.85, -ph * 0.92,
+                0, -ph
+            );
+            ctx.bezierCurveTo(
+                pw * 0.85, -ph * 0.92,
+                pw * 0.92, -ph * 0.25,
+                0, 0
+            );
+
+            const grad = ctx.createRadialGradient(0, -ph * 0.18, ph * 0.06, 0, -ph * 0.58, ph * 0.95);
+            grad.addColorStop(0, pal.base);
+            grad.addColorStop(0.45, pal.mid);
+            grad.addColorStop(0.85, pal.light);
+            grad.addColorStop(1, pal.tip);
+
+            ctx.fillStyle = grad;
+            ctx.shadowColor = 'rgba(12, 2, 5, 0.65)';
+            ctx.shadowBlur = 8 * scale;
+            ctx.shadowOffsetY = 3 * scale;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            ctx.shadowOffsetY = 0;
+
+            ctx.save();
+            ctx.clip();
+            ctx.strokeStyle = `rgba(255, 200, 210, ${veinAlpha})`;
+            ctx.lineWidth = 0.9 * scale;
+            [-0.42, -0.2, 0.2, 0.42].forEach(v => {
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.quadraticCurveTo(pw * v * 1.3, -ph * 0.55, pw * v * 0.7, -ph * 0.95);
+                ctx.stroke();
+            });
+            ctx.restore();
+
+            ctx.strokeStyle = pal.edge;
+            ctx.lineWidth = 1.25 * scale;
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function drawRealisticTulip(tulip, globalP, time) {
+            let bloom = Math.max(0, Math.min(1, (globalP - tulip.delay) / (1 - tulip.delay)));
+            bloom = easeOutQuint(bloom);
+            if (bloom <= 0.01) return;
+
+            ctx.save();
+            const sway = Math.sin(time * 1.45 + tulip.x * 0.04) * 0.025 * bloom;
+            ctx.translate(tulip.x, tulip.y);
+            ctx.rotate(tulip.tilt + sway);
+
+            const budScale = 0.25 + 0.75 * easeOutCubic(bloom);
+            ctx.scale(budScale, budScale);
+
+            const w = tulip.w;
+            const h = tulip.h;
+            const openAngle = 0.14 + 0.34 * bloom;
+
+            const palettes = {
+                crimson: { base: '#2b030c', mid: '#8f0f29', light: '#d62b4d', tip: '#f06782', edge: 'rgba(255, 185, 200, 0.45)' },
+                blush:   { base: '#3d091d', mid: '#b82552', light: '#eb678e', tip: '#ff9ebb', edge: 'rgba(255, 210, 225, 0.50)' },
+                coral:   { base: '#3d080f', mid: '#c42333', light: '#f05d51', tip: '#ff968a', edge: 'rgba(255, 200, 185, 0.45)' },
+                wine:    { base: '#210209', mid: '#6e0920', light: '#ad1b3c', tip: '#d94868', edge: 'rgba(255, 165, 180, 0.38)' }
+            };
+            const pal = palettes[tulip.palette] || palettes.crimson;
+
+            // Pétalos traseros
+            drawTulipPetal(-w * 0.14, h * 0.25, w * 0.52, h * 0.86, -openAngle * 0.75, pal, 0.14);
+            drawTulipPetal(w * 0.14,  h * 0.25, w * 0.52, h * 0.86,  openAngle * 0.75, pal, 0.14);
+
+            // Centro interior y estambres dorados
+            if (bloom > 0.45) {
+                const centerAlpha = Math.min(1, (bloom - 0.45) * 2.2);
+                ctx.save();
+                ctx.globalAlpha = centerAlpha;
+
+                const coreGrad = ctx.createRadialGradient(0, -h * 0.25, 1, 0, -h * 0.25, w * 0.45);
+                coreGrad.addColorStop(0, '#1a060b');
+                coreGrad.addColorStop(1, pal.base);
+                ctx.fillStyle = coreGrad;
+                ctx.beginPath();
+                ctx.ellipse(0, -h * 0.22, w * 0.34 * bloom, h * 0.32 * bloom, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                for (let s = -2; s <= 2; s++) {
+                    const sx = s * w * 0.08 * bloom;
+                    const sy = -h * (0.35 + (2 - Math.abs(s)) * 0.05) * bloom;
+                    ctx.strokeStyle = 'rgba(225, 215, 130, 0.7)';
+                    ctx.lineWidth = 1.2 * scale;
+                    ctx.beginPath();
+                    ctx.moveTo(s * w * 0.03, -h * 0.05);
+                    ctx.lineTo(sx, sy);
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#e8b84b';
+                    ctx.beginPath();
+                    ctx.ellipse(sx, sy, 2.3 * scale, 1.4 * scale, s * 0.3, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
+            // Pétalos laterales
+            drawTulipPetal(-w * 0.08, h * 0.34, w * 0.56, h * 0.82, -openAngle * 1.15, pal, 0.22);
+            drawTulipPetal(w * 0.08,  h * 0.34, w * 0.56, h * 0.82,  openAngle * 1.15, pal, 0.22);
+
+            // Pétalo frontal
+            drawTulipPetal(0, h * 0.38, w * 0.58, h * 0.74, Math.sin(time * 1.5 + tulip.x) * 0.02, pal, 0.26);
+
+            if (tulip.depth >= 0.96 && bloom > 0.75) {
+                drawDewDrop(-w * 0.18, -h * 0.12, 2.2 * scale);
+                drawDewDrop(w * 0.16,  -h * 0.22, 1.8 * scale);
+            }
+
+            ctx.restore();
+        }
+
+        function drawCrystalVase() {
+            const cx = width / 2;
+            const topY = height * 0.55;
+            const botY = topY + 185 * scale;
+            const topW = 74 * scale;
+            const waistW = 43 * scale;
+            const botW = 55 * scale;
+
+            ctx.save();
+
+            function traceVasePath() {
+                ctx.beginPath();
+                ctx.moveTo(cx - topW, topY);
+                ctx.bezierCurveTo(
+                    cx - topW * 0.95, topY + 55 * scale,
+                    cx - waistW, topY + 100 * scale,
+                    cx - botW, botY - 12 * scale
+                );
+                ctx.quadraticCurveTo(cx, botY + 8 * scale, cx + botW, botY - 12 * scale);
+                ctx.bezierCurveTo(
+                    cx + waistW, topY + 100 * scale,
+                    cx + topW * 0.95, topY + 55 * scale,
+                    cx + topW, topY
+                );
+                ctx.closePath();
+            }
+
+            traceVasePath();
+            const glassGrad = ctx.createLinearGradient(cx - topW, topY, cx + topW, topY);
+            glassGrad.addColorStop(0, 'rgba(220, 205, 185, 0.24)');
+            glassGrad.addColorStop(0.2, 'rgba(255, 250, 240, 0.14)');
+            glassGrad.addColorStop(0.5, 'rgba(40, 35, 30, 0.26)');
+            glassGrad.addColorStop(0.8, 'rgba(255, 245, 230, 0.16)');
+            glassGrad.addColorStop(1, 'rgba(195, 180, 165, 0.26)');
+            ctx.fillStyle = glassGrad;
+            ctx.fill();
+
+            ctx.save();
+            traceVasePath();
+            ctx.clip();
+            const waterGrad = ctx.createLinearGradient(0, topY + 45 * scale, 0, botY);
+            waterGrad.addColorStop(0, 'rgba(125, 135, 115, 0.24)');
+            waterGrad.addColorStop(1, 'rgba(30, 35, 25, 0.48)');
+            ctx.fillStyle = waterGrad;
+            ctx.fillRect(cx - topW, topY + 45 * scale, topW * 2, botY - topY);
+
+            stems.forEach((s, idx) => {
+                ctx.beginPath();
+                ctx.moveTo(s.startX, s.startY);
+                ctx.lineTo(cx + (idx - 6) * 5.5 * scale, topY);
+                ctx.strokeStyle = 'rgba(42, 74, 32, 0.78)';
+                ctx.lineWidth = 4.2 * scale;
+                ctx.stroke();
+            });
+
+            ctx.strokeStyle = 'rgba(255, 245, 225, 0.15)';
+            ctx.lineWidth = 2 * scale;
+            for (let i = -4; i <= 4; i++) {
+                ctx.beginPath();
+                ctx.moveTo(cx + i * 14 * scale, topY + 8 * scale);
+                ctx.quadraticCurveTo(
+                    cx + i * 8 * scale, topY + 95 * scale,
+                    cx + i * 11 * scale, botY - 12 * scale
+                );
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            traceVasePath();
+            ctx.strokeStyle = 'rgba(255, 245, 230, 0.38)';
+            ctx.lineWidth = 1.8 * scale;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.ellipse(cx, topY, topW, 9 * scale, 0, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(255, 245, 230, 0.48)';
+            ctx.lineWidth = 2 * scale;
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function drawFallingPetals(time, globalP) {
+            if (globalP < 0.3) return;
+            const alpha = Math.min(0.85, (globalP - 0.3) * 1.2);
+
+            fallingPetals.forEach(p => {
+                p.y += p.speedY;
+                p.x += Math.sin(time * 1.3 + p.phase) * p.swayAmp;
+                p.rot += p.rotSpeed;
+
+                if (p.y > height * 0.78) {
+                    p.y = -20;
+                    p.x = Math.random() * width;
+                }
+
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.rot);
+                ctx.globalAlpha = alpha * 0.72;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.moveTo(0, -p.size);
+                ctx.bezierCurveTo(p.size * 0.8, -p.size * 0.4, p.size * 0.7, p.size * 0.6, 0, p.size);
+                ctx.bezierCurveTo(-p.size * 0.7, p.size * 0.6, -p.size * 0.8, -p.size * 0.4, 0, -p.size);
+                ctx.fill();
+                ctx.restore();
+            });
+        }
+
+        function drawFireflies(time, globalP) {
+            const cx = width / 2;
+            const cy = height * 0.38;
+            const visibility = Math.min(1, globalP * 1.2);
+
+            fireflies.forEach(f => {
+                f.angle += f.speed;
+                const fx = cx + Math.cos(f.angle) * f.radiusX;
+                const fy = cy + f.yOffset + Math.sin(f.angle * 1.5) * 28 * scale;
+                const glowAlpha = (0.4 + 0.6 * (0.5 + 0.5 * Math.sin(time * 3.5 + f.phase))) * visibility;
+
+                ctx.save();
+                ctx.globalAlpha = glowAlpha;
+                const grad = ctx.createRadialGradient(fx, fy, 0, fx, fy, f.r * 5);
+                grad.addColorStop(0, '#fff7d6');
+                grad.addColorStop(0.35, 'rgba(255, 210, 115, 0.65)');
+                grad.addColorStop(1, 'rgba(255, 190, 80, 0)');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(fx, fy, f.r * 5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+        }
+
+        function drawSparkles(time, globalP) {
+            const visibility = Math.min(1, globalP * 1.4);
+            sparkles.forEach(sp => {
+                sp.y -= sp.speedY;
+                sp.x += Math.sin(time * 1.2 + sp.phase) * sp.driftX;
+
+                if (sp.y < height * 0.08) {
+                    sp.y = height * 0.65;
+                }
+
+                const twinkle = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(time * 3 + sp.phase));
+                const alpha = twinkle * visibility * 0.78;
+
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                const glow = ctx.createRadialGradient(sp.x, sp.y, 0, sp.x, sp.y, sp.r * 3.6);
+                glow.addColorStop(0, '#ffe8c8');
+                glow.addColorStop(0.4, 'rgba(255, 175, 155, 0.45)');
+                glow.addColorStop(1, 'rgba(255, 175, 155, 0)');
+                ctx.fillStyle = glow;
+                ctx.beginPath();
+                ctx.arc(sp.x, sp.y, sp.r * 3.6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+        }
+
+        function animate(timestamp) {
+            const time = timestamp * 0.001;
+            ctx.clearRect(0, 0, width, height);
+
+            if (progress < 1) {
+                progress += 0.0040;
+            } else if (!finished) {
+                finished = true;
+                ribbon.classList.add('visible');
+                hint.classList.add('visible');
+            }
+
+            drawBackdrop(time);
+            drawFallingPetals(time, progress);
+            drawStems(progress);
+            drawCrystalVase();
+            leaves.forEach(leaf => drawLeaf(leaf, progress));
+            tulips.forEach(tulip => drawRealisticTulip(tulip, progress, time));
+            drawFireflies(time, progress);
+            drawSparkles(time, progress);
+            drawClickEffects();
+
+            requestAnimationFrame(animate);
+        }
+
+        resize();
+        requestAnimationFrame(animate);
+
+        // Al hacer clic o tocar la pantalla suelta corazones y destellos
+        window.addEventListener('pointerdown', (e) => {
+            spawnClickBurst(e.clientX, e.clientY);
+        });
+    </script>
+</body>
+</html>
